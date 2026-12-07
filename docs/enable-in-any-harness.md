@@ -61,6 +61,7 @@ promptcraft review --suggest "fix login"
 | `--summary` | Print one line: `PromptCraft 31/100 (F) · top issue: ...`. |
 | `--suggest` | Print only the suggested better prompt, ready to send. `--scaffold` is an alias. |
 | `--max-findings <n>` | Findings shown in the report (default 8). |
+| `--weak-threshold <n>` | Score below which a prompt is marked weak (`isWeak` in `--json`, default 85). |
 | `install [harness]` | Write the wrapper files for a harness. |
 | `print <harness>` | Print the wrapper files instead of writing them. |
 
@@ -241,6 +242,22 @@ In VS Code Chat, run `/prompt-review` and fill in the prompt field. Copilot
 prompt files are workspace-scoped, so there is no `--global` form. Support in
 other Copilot surfaces is limited; use the generic block below where prompt
 files are unavailable.
+
+### Antigravity (`agy`)
+
+Antigravity discovers skills in `.agents/skills/` (project) or
+`~/.gemini/config/skills/` (global):
+
+```sh
+promptcraft install agy --global   # ~/.gemini/config/skills/promptcraft/SKILL.md
+promptcraft install agy            # .agents/skills/promptcraft/SKILL.md
+```
+
+Ask `agy` to review a prompt (or invoke `$promptcraft`). It runs
+`promptcraft review --json` for the deterministic rating and findings, rewrites
+weak prompts (`isWeak: true`) into a ready-to-apply prompt with no
+`<placeholders>`, and executes that improved prompt directly when you reply
+**apply**.
 
 ### Anything else with a shell
 

@@ -5,7 +5,15 @@
  * HTTP) call `analyze()` and decide how to present the result.
  */
 
-export { analyze, analyzePrompt, analyzePrompts, gradeFor } from "./analyze.js"
+export {
+  DEFAULT_WEAK_THRESHOLD,
+  analyze,
+  analyzePrompt,
+  analyzePrompts,
+  gradeFor,
+  isWeakPrompt,
+  suggestedPromptFor,
+} from "./analyze.js"
 export { extractFeatures } from "./features.js"
 export { parseLlmReview, reviewPrompt } from "./llm.js"
 export { formatReport, formatSessionReport, formatSummary } from "./report.js"

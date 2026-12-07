@@ -141,6 +141,8 @@ export interface Analysis {
   readonly features: PromptFeatures
   /** A ready-to-send suggested prompt built from the findings. */
   readonly improvedPrompt: string
+  /** True when the prompt scores below the weak-prompt threshold. */
+  readonly isWeak: boolean
   /** Optional deeper review from a model. */
   llm?: LlmReview
   /** Set when an LLM review was attempted but failed. */
@@ -158,6 +160,8 @@ export type AnalyzeOptions = {
    */
   llmMode?: "never" | "auto" | "always"
   llmThreshold?: number
+  /** Score below which a prompt is considered weak. Defaults to 85. */
+  weakThreshold?: number
   signal?: AbortSignal
 }
 

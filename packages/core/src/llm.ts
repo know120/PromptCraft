@@ -11,6 +11,7 @@ Rules:
 - At most 5 issues, ordered by impact.
 - A good prompt names the goal, the code it touches, the constraints, and how success is checked.
 - Preserve the user's intent in the rewrite. Do not add requirements they did not imply.
+- Make rewrittenPrompt directly applicable with no <placeholders> so the user can send and run it as-is.
 
 Return ONLY valid JSON:
 {
@@ -18,7 +19,7 @@ Return ONLY valid JSON:
   "issues": [
     { "title": "short name", "detail": "why it matters here", "fix": "what to write instead", "severity": "error" | "warn" | "info" }
   ],
-  "rewrittenPrompt": "a complete prompt the user can send as-is"
+  "rewrittenPrompt": "a complete, ready-to-apply prompt with no <placeholders> that the user can send and run as-is"
 }`
 
 export interface ReviewPromptInput {

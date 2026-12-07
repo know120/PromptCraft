@@ -10,6 +10,8 @@ import type {
   PromptFeatures,
 } from "./types.js"
 
+export const DEFAULT_WEAK_THRESHOLD = 85
+
 const GRADE_THRESHOLDS: ReadonlyArray<readonly [Grade, number]> = [
   ["A", 90],
   ["B", 80],
@@ -20,6 +22,19 @@ const GRADE_THRESHOLDS: ReadonlyArray<readonly [Grade, number]> = [
 
 export function gradeFor(score: number): Grade {
   return GRADE_THRESHOLDS.find(([, threshold]) => score >= threshold)?.[0] ?? "F"
+}
+
+export function isWeakPrompt(
+  analysis: Pick<Analysis, "score">,
+  threshold = DEFAULT_WEAK_THRESHOLD,
+): boolean {
+  return analysis.score < threshold
+}
+
+export function suggestedPromptFor(
+  analysis: Pick<Analysis, "improvedPrompt" | "llm">,
+): string {
+  return (analysis.llm?.rewrittenPrompt ?? analysis.improvedPrompt).trim()
 }
 
 const EMPTY_FEATURES = extractFeatures("")
@@ -42,6 +57,7 @@ function emptyAnalysis(prompt: string): Analysis {
     strengths: [],
     features: EMPTY_FEATURES,
     improvedPrompt: "",
+    isWeak: true,
   }
 }
 
@@ -89,6 +105,7 @@ export function analyzePrompt(
       ? 100
       : Math.round(100 * (1 - failedWeight / applicableWeight))
   const score = Math.max(0, Math.min(100, rawScore))
+  const weakThreshold = options.weakThreshold ?? DEFAULT_WEAK_THRESHOLD
 
   return {
     prompt,
@@ -98,6 +115,7 @@ export function analyzePrompt(
     strengths: [...new Set(strengths)],
     features,
     improvedPrompt: buildImprovedPrompt(features, findings),
+    isWeak: score < weakThreshold,
   }
 }
 
