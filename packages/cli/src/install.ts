@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 /** Harnesses with a known command/prompt surface we can install into. */
-export const HARNESSES = ["codex", "claude", "gemini", "cursor", "copilot"] as const
+export const HARNESSES = ["codex", "claude", "gemini", "cursor", "copilot", "agy"] as const
 
 export type Harness = (typeof HARNESSES)[number]
 
@@ -52,6 +52,12 @@ const SPECS: Record<Harness, HarnessSpec> = {
     project: ".github/prompts",
     files: ["prompt-review.prompt.md"],
     summary: "GitHub Copilot prompt file, invoked as /prompt-review",
+  },
+  agy: {
+    project: ".agents/skills/promptcraft",
+    global: ".gemini/config/skills/promptcraft",
+    files: ["SKILL.md"],
+    summary: "Antigravity (agy) skill, invoked as $promptcraft or prompt review",
   },
 }
 

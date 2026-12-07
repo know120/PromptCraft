@@ -27,6 +27,7 @@ export type Command =
       suggest: boolean
       summary: boolean
       maxFindings?: number
+      weakThreshold?: number
       help: boolean
     }
   | {
@@ -58,6 +59,7 @@ Review options:
   --scaffold            Alias for --suggest (kept for compatibility)
   --summary             Print a one-line verdict
   --max-findings <n>    Findings shown in the report (default 8)
+  --weak-threshold <n>  Score below which a prompt is marked weak (default 85)
   --help                Show this help
 
 With no --text, --input, or positional prompt, review reads stdin:
@@ -160,6 +162,17 @@ function parseReview(argv: readonly string[]): Command {
           throw new UsageError("--max-findings must be a non-negative integer")
         }
         command.maxFindings = parsed
+        index += 1
+        break
+      }
+      case "--weak-threshold": {
+        const value = argv[index + 1]
+        if (value === undefined) throw new UsageError("--weak-threshold needs a number")
+        const parsed = Number(value)
+        if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100) {
+          throw new UsageError("--weak-threshold must be an integer between 0 and 100")
+        }
+        command.weakThreshold = parsed
         index += 1
         break
       }
@@ -279,6 +292,7 @@ function serializeAnalysis(analysis: Awaited<ReturnType<typeof analyze>>): strin
       strengths: analysis.strengths,
       features: analysis.features,
       improvedPrompt: analysis.improvedPrompt,
+      isWeak: analysis.isWeak,
       llm: analysis.llm,
       llmError: analysis.llmError,
     },
@@ -312,6 +326,11 @@ function nextSteps(harness: Harness): string[] {
       return ["", "Reload Cursor, then run `/prompt-review <prompt>` in Agent chat."]
     case "copilot":
       return ["", "In VS Code Chat, run `/prompt-review <prompt>`."]
+    case "agy":
+      return [
+        "",
+        "Start a new agy session, then ask it to review a prompt (or invoke `$promptcraft`).",
+      ]
   }
 }
 
@@ -396,7 +415,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2), io: 
         const prompt = text.trim()
         if (!prompt) throw new UsageError("the prompt is empty")
 
-        const analysis = await analyze(prompt)
+        const analysis = await analyze(prompt, { weakThreshold: command.weakThreshold })
         if (command.json) io.stdout(serializeAnalysis(analysis))
         else if (command.summary) io.stdout(formatSummary(analysis))
         else if (command.suggest) {
@@ -430,6 +449,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2), io: 
 function templateName(harness: Harness): string {
   switch (harness) {
     case "codex":
+    case "agy":
       return "SKILL.md"
     case "claude":
     case "cursor":

@@ -128,15 +128,16 @@ Or type `/skills`, choose **PromptCraft**, and supply the prompt. The installer
 writes `~/.agents/skills/promptcraft/`; run it without `--global` inside a repo
 to commit a project-scoped skill instead.
 
-### Claude Code, Gemini CLI, Cursor, Copilot
+### Claude Code, Gemini CLI, Cursor, Copilot, Antigravity (`agy`)
 
-The same CLI installs a native command for each harness:
+The same CLI installs a native command or skill for each harness:
 
 ```sh
 promptcraft install claude --global   # /prompt-review
 promptcraft install gemini            # /prompt-review
 promptcraft install cursor            # /prompt-review
 promptcraft install copilot           # /prompt-review
+promptcraft install agy --global      # $promptcraft (rewrites weak prompts & applies directly)
 ```
 
 Run `promptcraft install --list` to see target paths, or read the full
@@ -270,9 +271,7 @@ prompt  ──▶  features  ──▶  rules ──▶  findings ──▶ scor
   Cursor, and Copilot use a CLI-backed command or skill. Adapters implement a
   small provider interface and decide how the report is surfaced.
 
-Core exports: `analyze`, `analyzePrompt`, `analyzePrompts`, `gradeFor`, `extractFeatures`,
-`buildImprovedPrompt`, `formatReport`, `formatSessionReport`, `formatSummary`, `parseLlmReview`,
-`reviewPrompt`, `defaultRules`.
+Core exports: `DEFAULT_WEAK_THRESHOLD`, `analyze`, `analyzePrompt`, `analyzePrompts`, `gradeFor`, `isWeakPrompt`, `suggestedPromptFor`, `extractFeatures`, `buildImprovedPrompt`, `formatReport`, `formatSessionReport`, `formatSummary`, `parseLlmReview`, `reviewPrompt`, `defaultRules`.
 
 Codex adapter exports: `buildCodexPrompt`, `buildCodexReviewPrompt`, `reviewWithCodex`.
 

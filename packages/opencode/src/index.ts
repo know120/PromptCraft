@@ -160,6 +160,7 @@ export default Plugin.define({
           llm,
           llmMode: options.llm,
           llmThreshold: options.llmThreshold,
+          weakThreshold: options.llmThreshold,
         })
 
         const stored: StoredReview = {
@@ -228,7 +229,14 @@ export default Plugin.define({
 
       const analyses: Analysis[] = []
       for (const entry of merged) {
-        analyses.push(await analyze(entry.text, { llm, llmMode: options.llm, llmThreshold: options.llmThreshold }))
+        analyses.push(
+          await analyze(entry.text, {
+            llm,
+            llmMode: options.llm,
+            llmThreshold: options.llmThreshold,
+            weakThreshold: options.llmThreshold,
+          }),
+        )
       }
 
       const averageScore = Math.round(

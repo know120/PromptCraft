@@ -54,6 +54,7 @@ PROMPTCRAFT
 | `--summary` | Print a one-line verdict. |
 | `--suggest` | Print only the suggested better prompt. `--scaffold` is an alias. |
 | `--max-findings <n>` | Findings shown in the report (default 8). |
+| `--weak-threshold <n>` | Score below which a prompt is marked weak in JSON output (default 85). |
 
 Exit codes: `0` for a completed review (including a low score), `2` for usage
 errors, `1` for unexpected failures.
@@ -68,7 +69,7 @@ promptcraft install copilot
 promptcraft install all --dir .
 ```
 
-Supported harnesses: `codex`, `claude`, `gemini`, `cursor`, `copilot`.
+Supported harnesses: `codex`, `claude`, `gemini`, `cursor`, `copilot`, `agy`.
 
 | Harness | Default location | Invocation |
 | --- | --- | --- |
@@ -77,6 +78,7 @@ Supported harnesses: `codex`, `claude`, `gemini`, `cursor`, `copilot`.
 | Gemini CLI | `.gemini/commands` | `/prompt-review` |
 | Cursor | `.cursor/commands` | `/prompt-review` |
 | Copilot | `.github/prompts` | `/prompt-review` |
+| Antigravity (`agy`) | `.agents/skills/promptcraft` (`~/.gemini/config/skills/promptcraft` with `--global`) | `$promptcraft` or ask to review a prompt |
 
 `--global` installs in the user-wide location where the harness documents one.
 `--cli <command>` sets the command written into the wrapper; the default is

@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest"
 import {
+  DEFAULT_WEAK_THRESHOLD,
   analyze,
   analyzePrompt,
   analyzePrompts,
   extractFeatures,
   formatReport,
   formatSessionReport,
+  isWeakPrompt,
   normalizeAsk,
   parseLlmReview,
+  suggestedPromptFor,
   type LlmProvider,
 } from "@promptcraft/core"
 
@@ -138,6 +141,31 @@ describe("analyzePrompt", () => {
     )
     const sorted = [...weights].sort((a, b) => b - a)
     expect(weights).toEqual(sorted)
+  })
+
+  it("marks weak prompts using the threshold and exposes the suggested prompt", async () => {
+    const weak = analyzePrompt(BAD_PROMPT)
+    const strong = analyzePrompt(GOOD_PROMPT)
+
+    expect(weak.isWeak).toBe(true)
+    expect(isWeakPrompt(weak, DEFAULT_WEAK_THRESHOLD)).toBe(true)
+    expect(strong.isWeak).toBe(false)
+    expect(analyzePrompt(BAD_PROMPT, { weakThreshold: 20 }).isWeak).toBe(false)
+
+    const withModel = await analyze(BAD_PROMPT, {
+      llm: fakeProvider(
+        JSON.stringify({
+          summary: "Needs specifics.",
+          issues: [],
+          rewrittenPrompt: "Fix refreshToken in src/auth/session.ts so expired tokens refresh cleanly.",
+        }),
+      ),
+      llmMode: "always",
+    })
+    expect(suggestedPromptFor(withModel)).toBe(
+      "Fix refreshToken in src/auth/session.ts so expired tokens refresh cleanly.",
+    )
+    expect(suggestedPromptFor(weak)).toBe(weak.improvedPrompt)
   })
 })
 
