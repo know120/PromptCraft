@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && npm run bundle --workspace packages/opencode",
     "clean": "tsc -b --clean && rm -rf packages/*/dist",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"
   },

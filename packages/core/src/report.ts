@@ -91,14 +91,13 @@ function renderBody(analysis: Analysis, options: ReportOptions): string[] {
     lines.push("")
   }
 
-  const improved = analysis.llm?.rewrittenPrompt ?? analysis.improvedPrompt
-  if (options.showImprovedPrompt !== false && improved) {
-    const rewritten = analysis.llm?.rewrittenPrompt
+  const rewritten = analysis.llm?.rewrittenPrompt
+  const improved = rewritten ?? analysis.improvedPrompt
+  // A prompt with no findings needs no rewrite. Showing the heuristic
+  // template for it reads like a suggestion but only restates the prompt.
+  const worthShowing = Boolean(rewritten) || analysis.findings.length > 0
+  if (options.showImprovedPrompt !== false && improved && worthShowing) {
     lines.push(rewritten ? "### Suggested prompt (model rewrite)" : "### Suggested prompt")
-    if (!rewritten) {
-      lines.push("_Fill in any `<placeholders>`, then send this instead of your original prompt._")
-      lines.push("")
-    }
     const fence = fenceFor(improved)
     lines.push(`${fence}text`)
     lines.push(improved)
@@ -120,7 +119,10 @@ function renderBody(analysis: Analysis, options: ReportOptions): string[] {
   }
 
   if (analysis.llmError) {
-    lines.push(`> Model review unavailable: ${analysis.llmError}`)
+    const firstLine = analysis.llmError.split("\n")[0]?.trim() ?? ""
+    const message =
+      firstLine.length > 240 ? `${firstLine.slice(0, 237)}...` : firstLine
+    lines.push(`> Model review unavailable: ${message}`)
     lines.push("")
   }
 

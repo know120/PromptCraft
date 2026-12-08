@@ -170,11 +170,20 @@ The prompt mentions a failure but does not include the error itself.
 - Long enough to carry the request.
 
 ### Suggested prompt
-_Fill in any `<placeholders>`, then send this instead of your original prompt._
-````text
+_Send this instead of your original prompt._
+
+```text
 ## Task
+Fix the login thing, it is broken, improve it somehow.
+
+## Context
+- Relevant files: locate the files this change touches and list them before editing.
 ...
-````
+
+## Done when
+- [ ] The described behaviour works end to end.
+- [ ] The existing tests and build checks pass.
+```
 
 ## Commands
 

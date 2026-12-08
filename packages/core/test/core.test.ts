@@ -178,6 +178,13 @@ describe("improved prompt", () => {
     expect(result.improvedPrompt).toContain("ask before making changes")
   })
 
+  it("suggests a prompt that can be sent as-is, without placeholders", () => {
+    const result = analyzePrompt(BAD_PROMPT)
+    expect(result.improvedPrompt).not.toMatch(/<[^>]+>/)
+    expect(result.improvedPrompt).toContain("locate the files this change touches")
+    expect(result.improvedPrompt).toContain("The existing tests and build checks pass")
+  })
+
   it("strips pleasantries and hedges from the ask", () => {
     expect(normalizeAsk("Could you please maybe improve the login flow, thanks")).toBe(
       "Improve the login flow",
@@ -216,8 +223,12 @@ describe("formatReport", () => {
     expect(report).toContain("/100 (F)")
     expect(report).toContain("### What to fix")
     expect(report).toContain("### Suggested prompt")
-    // The scaffold can contain its own ``` block, so the outer fence must grow.
-    expect(report).toContain("````text")
+    expect(report).not.toContain("<path/to/file>")
+  })
+
+  it("omits the suggested prompt when there is nothing to fix", () => {
+    const report = formatReport(analyzePrompt(GOOD_PROMPT))
+    expect(report).not.toContain("### Suggested prompt")
   })
 
   it("mentions the model rewrite when one exists", async () => {
@@ -274,5 +285,20 @@ describe("LLM review", () => {
     expect(result.llmError).toContain("provider is down")
     expect(result.score).toBeGreaterThan(0)
     expect(result.findings.length).toBeGreaterThan(0)
+  })
+
+  it("shows only the first line of a model error", async () => {
+    const result = await analyze(BAD_PROMPT, {
+      llm: {
+        name: "broken",
+        async complete() {
+          throw new Error("Free usage limit reached.\nCause: quota\ndetails: ...")
+        },
+      },
+      llmMode: "always",
+    })
+    const report = formatReport(result)
+    expect(report).toContain("Free usage limit reached.")
+    expect(report).not.toContain("Cause: quota")
   })
 })
