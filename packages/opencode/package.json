@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./tui": {
+      "types": "./dist/tui.d.ts",
+      "import": "./dist/tui.js"
     }
   },
   "main": "./dist/index.js",
@@ -18,7 +22,7 @@
   ],
   "scripts": {
     "build": "tsc -b && npm run bundle",
-    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/index.js --external:@opencode/plugin --log-level=warning",
+    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/index.js --external:@opencode/plugin --log-level=warning && esbuild src/tui.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/tui.js --external:@opencode/plugin/tui --log-level=warning",
     "clean": "tsc -b --clean && rm -rf dist"
   },
   "dependencies": {
