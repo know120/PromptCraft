@@ -44,9 +44,10 @@ const has = (findings: readonly Finding[], ruleId: string): boolean =>
   findings.some((finding) => finding.ruleId === ruleId)
 
 /**
- * Build a ready-to-send suggested prompt from the original request plus the
- * sections the review found missing. Unknown details stay as visible
- * placeholders so the user can fill them in rather than guessing.
+ * Build a directly sendable suggested prompt from the original request plus
+ * the sections the review found missing. Unknown details become explicit
+ * instructions to find or state them, so the result can be sent as-is instead
+ * of leaving the user to fill in placeholders.
  */
 export function buildImprovedPrompt(
   features: PromptFeatures,
@@ -63,55 +64,60 @@ export function buildImprovedPrompt(
   )
 
   const sections: string[] = []
-  sections.push(`## Task\n${ask || "<describe the change you want>"}`)
+  sections.push(`## Task\n${ask || "Describe the change you want."}`)
 
   const context: string[] = []
   if (!features.hasFilePath && isCodeChange) {
-    context.push("- Relevant files: `<path/to/file>`")
+    context.push(
+      "- Relevant files: locate the files this change touches and list them before editing.",
+    )
   }
   if (!features.hasCurrentVsExpected && (isBug || features.taskTypes.includes("refactor"))) {
     context.push(
-      "- Current behaviour: <what happens now>",
-      "- Expected behaviour: <what should happen instead>",
+      "- Current behaviour: reproduce it and state what happens now.",
+      "- Expected behaviour: state the outcome the change must produce.",
     )
   }
   if (isBug && !features.hasErrorOutput) {
     context.push(
-      "- Error output:",
-      "  ```text",
-      "  <paste the exact error and stack trace>",
-      "  ```",
+      "- Error output: run the failing path and capture the exact error and stack trace.",
     )
   }
   if (!features.hasEnvironment && (isBug || isSetup)) {
-    context.push("- Environment: `<runtime + version>`, `<operating system>`")
+    context.push(
+      "- Environment: record the runtime, version, and operating system where this occurs.",
+    )
   }
   if (context.length > 0) sections.push(`## Context\n${context.join("\n")}`)
 
   if (isBug && !features.hasSteps) {
     sections.push(
-      "## Steps to reproduce\n1. <first step>\n2. <second step>\n3. <observe the failure>",
+      "## Before you change code\n1. Reproduce the failure and capture the exact error.\n2. Confirm what fails before editing.",
     )
   }
 
   const done: string[] = []
   if (!features.hasAcceptanceCriteria) {
-    done.push("- [ ] <observable outcome: what should happen>")
+    done.push(
+      wantsProse
+        ? "- [ ] The answer addresses the question above."
+        : "- [ ] The described behaviour works end to end.",
+    )
   }
   if (!features.hasVerification && isCodeChange) {
-    done.push("- [ ] `<test or build command>` passes")
+    done.push("- [ ] The existing tests and build checks pass.")
   }
   if (done.length > 0) sections.push(`## Done when\n${done.join("\n")}`)
 
   if (!features.hasConstraints && isCodeChange && has(findings, "no-constraints")) {
     sections.push(
-      "## Constraints\n- Do not change <out of scope>.\n- Preserve <existing behaviour>.\n- New dependencies: <allowed / not allowed>.",
+      "## Constraints\n- Do not change unrelated behaviour.\n- Do not add dependencies unless the change requires one.",
     )
   }
 
   if (wantsProse && !features.hasOutputFormat) {
     sections.push(
-      "## Output\n- <short bullet list / table / diff>, at most <N> items.",
+      "## Answer with\n- A direct answer first, then the supporting detail.\n- The files, functions, or lines the answer relies on.",
     )
   }
 
