@@ -17,8 +17,9 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc -b",
-    "clean": "tsc -b --clean"
+    "build": "tsc -b && npm run bundle",
+    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/index.js --external:@opencode/plugin --log-level=warning",
+    "clean": "tsc -b --clean && rm -rf dist"
   },
   "dependencies": {
     "@opencode/plugin": "^2.1.0",
