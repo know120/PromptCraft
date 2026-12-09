@@ -49,9 +49,11 @@ Then point OpenCode at the built package directory:
 ```
 
 Use an absolute path or `file:///absolute/path/to/PromptCraft/packages/opencode`.
-The directory must contain `dist/index.js`, so rerun `npm run build` after
-pulling. Restart OpenCode or run `opencode reload`, then check that
-`opencode plugin list` shows `promptcraft`.
+The directory must contain `dist/index.js` and `dist/tui.js`, so rerun
+`npm run build` after pulling. The server part provides the commands; the
+`./tui` part opens each report in a dialog. Restart OpenCode
+(`opencode service restart`) after pulling so it loads both parts, then check
+that `opencode plugin list` shows `promptcraft`.
 
 OpenCode 1 needed a shim such as `~/.config/opencode/plugins/promptcraft.ts`
 that re-exported the build. The V2 `plugins` entry above replaces it — delete
@@ -212,9 +214,13 @@ The commands are plugin options: `reviewCommand` (default `prompt-review`) and
 
 OpenCode has no display-only transcript message, so a plugin cannot print
 something to the conversation without admitting it into the session, which starts
-an assistant turn. PromptCraft therefore queues reports (`resume: false`) and
-lets them appear with the next turn in the session. Set `immediate: true` if you
-prefer to see the report immediately; the report is then prefixed with a
+an assistant turn. PromptCraft therefore queues reports (`resume: false`).
+
+The OpenCode TUI part reads the queued item and opens the full report in a
+dialog as soon as the review finishes. The transcript keeps a one-line
+`PromptCraft review · 85/100` reference. Clients without the TUI part (remote or
+headless) see the queued report when the session next runs. Set `immediate: true`
+to admit the synthetic message right away; the report is then prefixed with a
 display-only instruction so the following turn stays informational.
 
 ## How the score is computed
@@ -318,8 +324,9 @@ npm run typecheck
   planned — see `docs/future-features.md`.
 - Model reviews use a generic JSON contract; provider-specific behaviour still
   needs verification per agent.
-- Report delivery uses OpenCode's synthetic message mechanism; behavior differs
-  between OpenCode versions.
+- Report delivery uses OpenCode's synthetic message mechanism. The TUI part opens
+  the report in a dialog; clients without it show only the one-line reference
+  until the queued report is delivered.
 
 ## License
 

@@ -33,10 +33,12 @@ Then add the built package directory to your OpenCode config:
 ```
 
 - Use an absolute path or `file:///absolute/path/to/PromptCraft/packages/opencode`.
-- The directory must contain `dist/index.js`. Rerun `npm run build` after
-  pulling.
-- Restart OpenCode or run `opencode reload` after changing the entry;
-  `opencode plugin list` should show `promptcraft`.
+- The directory must contain `dist/index.js` and `dist/tui.js`. Rerun
+  `npm run build` after pulling.
+- The server part provides the commands and the `./tui` part shows reports in a
+  dialog. Restart OpenCode (`opencode service restart`) after pulling so it loads
+  the TUI part; `opencode reload` alone may not pick up a newly added `./tui`
+  export. `opencode plugin list` should show `promptcraft`.
 - OpenCode 1 needed a shim under `~/.config/opencode/plugins/`; the V2
   `plugins` entry replaces it, so remove the shim to avoid loading twice.
 - When the package is published, `"package": "opencode-promptcraft"` works in
@@ -85,16 +87,22 @@ Accepted via the plugin config entry:
 
 OpenCode has no display-only transcript message. A plugin can only post content
 through `session.synthetic`, which either queues (`resume: false`) or admits
-(`resume: true`) into the session and starts a turn.
+(`resume: true`) into the session and starts a turn. The transcript renders a
+synthetic message as a single line built from its `description`, so the report
+body is not visible there.
 
-The plugin therefore defaults to queueing: reports are stored and posted with
-`resume: false`, and appear when the session next runs. When the stored suggested
-prompt is applied with `/prompt-apply`, the queued report is displayed ahead of
-the suggested-prompt turn.
+The server part defaults to queueing and the `./tui` part listens for the queued
+synthetic item. As soon as a review finishes, the TUI opens the full report in a
+dialog; the transcript keeps a one-line `PromptCraft review · 85/100` reference.
+Clients without the TUI part (remote or headless) see the queued report when the
+session next runs. When the stored suggested prompt is applied with
+`/prompt-apply`, the queued report is displayed ahead of the suggested-prompt
+turn.
 
-Set `immediate: true` to admit reports right away. The report text is prefixed
-with a display-only instruction before it is fed to the model, so the resulting
-turn stays informational.
+Set `immediate: true` to admit reports right away instead of queueing them. The
+report text is prefixed with a display-only instruction before it is fed to the
+model, so the resulting turn stays informational. The TUI dialog opens in either
+mode.
 
 ## LLM provider
 

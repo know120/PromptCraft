@@ -168,8 +168,12 @@ JavaScript, so build the checkout and point `plugins` at the package directory:
 
 - Use an absolute path or `file:///home/you/src/PromptCraft/packages/opencode`;
   absolute paths avoid any question of what a relative path resolves against.
-- The directory must contain `dist/index.js`. Rerun `npm run build` after
-  pulling, then restart OpenCode or run `opencode reload`.
+- The directory must contain `dist/index.js` and `dist/tui.js`. Rerun
+  `npm run build` after pulling.
+- The server part provides the commands; the `./tui` part opens the full report
+  in a dialog as soon as a review finishes. Restart OpenCode
+  (`opencode service restart`) after pulling so it loads the TUI part;
+  `opencode reload` alone may not pick up a newly added `./tui` export.
 - `opencode plugin list` should list `promptcraft`. If it does not, the path is
   wrong or the build is missing.
 - OpenCode 1 needed a shim file such as
