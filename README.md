@@ -313,15 +313,19 @@ npm test         # vitest run
 npm run typecheck
 ```
 
-## Limitations & roadmap
+## Limitations & notes
 
-- Rules are heuristic and English-first; no repo-awareness yet (rules cannot read
-  your files, they only see the prompt text).
+- Rules are heuristic and English-first. Repo-aware checks verify referenced file
+  paths and attached snippets when `--repo` / `--context` (or MCP/VS Code
+  `repoRoot`) are passed.
 - No automatic interception: the command is deliberately explicit.
-- CLI wrappers (Codex, Claude Code, Gemini CLI, Cursor, Copilot) are deterministic
-  only. The OpenCode plugin can add a model deep review and whole-session review.
-- Repo-aware context, custom rule packs, an MCP server, and IDE integrations are
-  planned — see `docs/future-features.md`.
+- CLI wrappers (Codex, Claude Code, Gemini CLI, Cursor, Copilot, `agy`) and the
+  MCP server are deterministic by default. The OpenCode plugin can add a model
+  deep review and whole-session review.
+- Custom JSON rule packs, cross-session history dashboards (`promptcraft history
+  --html`), the MCP server (`packages/mcp`), and VS Code / JetBrains IDE
+  integrations (`packages/vscode`, `docs/ide-integrations.md`) are available.
+  See [`docs/future-features.md`](docs/future-features.md) for open questions.
 - Model reviews use a generic JSON contract; provider-specific behaviour still
   needs verification per agent.
 - Report delivery uses OpenCode's synthetic message mechanism. The TUI part opens

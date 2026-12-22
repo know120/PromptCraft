@@ -15,29 +15,24 @@ Planned work for PromptCraft, kept here as a reference before implementation.
   Codex, Claude Code, Gemini CLI, Cursor, and GitHub Copilot. See
   `docs/enable-in-any-harness.md`.
 
-## Planned
-
-### 1. Repo-aware context
-
-- Adapters pass file contents / attachments into feature extraction.
-- Core grows optional context sources so prompts can be grounded in real code.
-
-### 2. Custom rule packs
-
-- User-supplied JSON rule definitions via config; core already accepts `rules`.
-
-### 3. Review history
-
-- Cross-session review storage/dashboard; per-session storage exists today.
-
-### 4. MCP adapter
-
-- Expose prompt review as a tool for other agents (MCP), using the shared core.
-- Would give any MCP-capable harness the same review without a shell command.
-
-### 5. IDE integrations
-
-- VS Code / JetBrains prompt-review surfaces.
+- **Repo-aware context** — optional `PromptContext` (`files`, `attachments`,
+  `existingPaths`) in `@promptcraft/core`, `missing-file` rule, symbol
+  matching against attached snippets, and `--repo` / `--context` flags in the CLI
+  (also exposed via MCP and VS Code).
+- **Custom rule packs** — declarative JSON rule-pack validation and compilation
+  (`validateRulePack`, `compileRulePack`, `resolveRules`), `.promptcraft.json`
+  auto-discovery, `promptcraft review --rules <file>`, `promptcraft rules
+  list|validate`, and OpenCode `options.rules`.
+- **Review history** — cross-session JSONL history storage and aggregation
+  (`createHistoryEntry`, `computeHistoryStats`, `formatHistoryReport`,
+  `formatHistoryHtml`), `promptcraft review --record|--history`,
+  `promptcraft history [--json|--html --out]`, OpenCode `/prompt-history`, and
+  MCP `get_review_history`.
+- **MCP adapter** — dependency-free `@promptcraft/mcp` stdio server exposing
+  `review_prompt`, `review_prompts`, `suggest_prompt`, and `get_review_history`.
+- **IDE integrations** — `packages/vscode` extension (review selection/input,
+  apply rewrite, status bar score, history dashboard webview) and JetBrains
+  MCP / External Tools guide (`docs/ide-integrations.md`).
 
 ## Open questions
 

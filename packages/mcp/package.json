@@ -1,0 +1,33 @@
+{
+  "name": "@promptcraft/mcp",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "MCP stdio server exposing PromptCraft prompt review tools to any MCP-capable coding harness.",
+  "license": "MIT",
+  "bin": {
+    "promptcraft-mcp": "./dist/server.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "tsc -b --clean"
+  },
+  "dependencies": {
+    "@promptcraft/cli": "*",
+    "@promptcraft/core": "*"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,10 +1,29 @@
 #!/usr/bin/env node
 import { realpathSync } from "node:fs"
-import { readFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { dirname, resolve } from "node:path"
 import process from "node:process"
 import type { Readable } from "node:stream"
 import { fileURLToPath } from "node:url"
-import { analyze, formatReport, formatSummary } from "@promptcraft/core"
+import {
+  analyze,
+  compileRulePack,
+  computeHistoryStats,
+  createHistoryEntry,
+  defaultRules,
+  formatHistoryHtml,
+  formatHistoryReport,
+  formatReport,
+  formatSummary,
+} from "@promptcraft/core"
+import { loadConfig, loadRulePackFile } from "./config.js"
+import { loadRepoContext } from "./context.js"
+import {
+  appendHistoryEntry,
+  clearHistory,
+  defaultHistoryPath,
+  readHistoryEntries,
+} from "./history.js"
 import {
   DEFAULT_CLI,
   HARNESSES,
@@ -28,6 +47,30 @@ export type Command =
       summary: boolean
       maxFindings?: number
       weakThreshold?: number
+      repo?: string
+      contextFiles: string[]
+      rules?: string
+      record: boolean
+      historyFile?: string
+      source?: string
+      help: boolean
+    }
+  | {
+      name: "history"
+      json: boolean
+      html: boolean
+      out?: string
+      limit?: number
+      source?: string
+      since?: string
+      file?: string
+      clear: boolean
+      help: boolean
+    }
+  | {
+      name: "rules"
+      action: "list" | "validate"
+      file?: string
       help: boolean
     }
   | {
@@ -48,12 +91,20 @@ const HELP = `PromptCraft — review a prompt before a coding agent runs it.
 
 Usage:
   promptcraft review [prompt] [options]
+  promptcraft history [options]
+  promptcraft rules <list|validate <file>>
   promptcraft install [harness ...] [options]
   promptcraft print <harness> [--cli <command>]
 
 Review options:
   --text <prompt>       Prompt to review (useful for scripts)
   --input <file>        Read the prompt from a file
+  --repo <dir>          Verify referenced file paths against a repo directory
+  --context <file>      Attach a file for repo-aware context (repeatable)
+  --rules <file>        Load a custom JSON rule-pack file
+  --record              Append this review to cross-session history
+  --history <file>      History JSONL path (implies --record on review)
+  --source <name>       Tag the recorded review source (default: cli)
   --json                Print the raw analysis as JSON
   --suggest             Print only the suggested better prompt
   --scaffold            Alias for --suggest (kept for compatibility)
@@ -61,6 +112,16 @@ Review options:
   --max-findings <n>    Findings shown in the report (default 8)
   --weak-threshold <n>  Score below which a prompt is marked weak (default 85)
   --help                Show this help
+
+History options:
+  --file <path>         History JSONL path (default: ~/.promptcraft/history.jsonl)
+  --limit <n>           Show only the most recent n reviews
+  --source <name>       Filter by source (cli, opencode, mcp, vscode, ...)
+  --since <iso>         Filter entries at or after an ISO timestamp
+  --json                Print entries and stats as JSON
+  --html                Render a self-contained HTML dashboard
+  --out <file>          Write history output to a file (useful with --html)
+  --clear               Clear all entries in the history file
 
 With no --text, --input, or positional prompt, review reads stdin:
   promptcraft review <<'PROMPTCRAFT'
@@ -78,6 +139,10 @@ Harnesses: ${HARNESSES.join(", ")}
 
 Examples:
   promptcraft review "fix the login thing, it's broken"
+  promptcraft review --repo . --record "update src/api/login.ts"
+  promptcraft review --rules ./rules.json "add rate limiting"
+  promptcraft history --html --out history.html
+  promptcraft rules validate ./rules.json
   promptcraft install codex --global
   promptcraft install claude gemini cursor --dir .
   promptcraft install copilot --cli "node /path/to/PromptCraft/packages/cli/dist/cli.js"
@@ -96,6 +161,8 @@ export function parseArgs(argv: readonly string[]): Command {
   }
   if (first === "install") return parseInstall(argv.slice(1))
   if (first === "print") return parsePrint(argv.slice(1))
+  if (first === "history") return parseHistory(argv.slice(1))
+  if (first === "rules") return parseRules(argv.slice(1))
 
   if (first.startsWith("-")) return parseReview(argv)
   if (first === "review") return parseReview(argv.slice(1))
@@ -108,6 +175,8 @@ function parseReview(argv: readonly string[]): Command {
     json: false,
     suggest: false,
     summary: false,
+    contextFiles: [],
+    record: false,
     help: false,
   }
   const positional: string[] = []
@@ -136,6 +205,9 @@ function parseReview(argv: readonly string[]): Command {
       case "--summary":
         command.summary = true
         break
+      case "--record":
+        command.record = true
+        break
       case "--help":
       case "-h":
         command.help = true
@@ -151,6 +223,42 @@ function parseReview(argv: readonly string[]): Command {
         const value = argv[index + 1]
         if (value === undefined) throw new UsageError("--input needs a path")
         command.input = value
+        index += 1
+        break
+      }
+      case "--repo": {
+        const value = argv[index + 1]
+        if (value === undefined) throw new UsageError("--repo needs a directory path")
+        command.repo = value
+        index += 1
+        break
+      }
+      case "--context": {
+        const value = argv[index + 1]
+        if (value === undefined) throw new UsageError("--context needs a file path")
+        command.contextFiles.push(value)
+        index += 1
+        break
+      }
+      case "--rules": {
+        const value = argv[index + 1]
+        if (value === undefined) throw new UsageError("--rules needs a JSON rule-pack path")
+        command.rules = value
+        index += 1
+        break
+      }
+      case "--history": {
+        const value = argv[index + 1]
+        if (value === undefined) throw new UsageError("--history needs a file path")
+        command.historyFile = value
+        command.record = true
+        index += 1
+        break
+      }
+      case "--source": {
+        const value = argv[index + 1]
+        if (value === undefined) throw new UsageError("--source needs a name")
+        command.source = value
         index += 1
         break
       }
@@ -183,6 +291,91 @@ function parseReview(argv: readonly string[]): Command {
 
   if (positional.length > 0) command.text = positional.join(" ")
   return command
+}
+
+function parseHistory(argv: readonly string[]): Command {
+  const command: Extract<Command, { name: "history" }> = {
+    name: "history",
+    json: false,
+    html: false,
+    clear: false,
+    help: false,
+  }
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]!
+    switch (arg) {
+      case "--json":
+        command.json = true
+        break
+      case "--html":
+        command.html = true
+        break
+      case "--clear":
+        command.clear = true
+        break
+      case "--help":
+      case "-h":
+        command.help = true
+        break
+      case "--file":
+      case "--history": {
+        const value = argv[index + 1]
+        if (value === undefined) throw new UsageError(`${arg} needs a file path`)
+        command.file = value
+        index += 1
+        break
+      }
+      case "--out": {
+        const value = argv[index + 1]
+        if (value === undefined) throw new UsageError("--out needs a file path")
+        command.out = value
+        index += 1
+        break
+      }
+      case "--source": {
+        const value = argv[index + 1]
+        if (value === undefined) throw new UsageError("--source needs a name")
+        command.source = value
+        index += 1
+        break
+      }
+      case "--since": {
+        const value = argv[index + 1]
+        if (value === undefined) throw new UsageError("--since needs an ISO timestamp")
+        command.since = value
+        index += 1
+        break
+      }
+      case "--limit": {
+        const value = argv[index + 1]
+        if (value === undefined) throw new UsageError("--limit needs a number")
+        const parsed = Number(value)
+        if (!Number.isInteger(parsed) || parsed < 0) {
+          throw new UsageError("--limit must be a non-negative integer")
+        }
+        command.limit = parsed
+        index += 1
+        break
+      }
+      default:
+        throw new UsageError(`unknown option: ${arg}`)
+    }
+  }
+
+  return command
+}
+
+function parseRules(argv: readonly string[]): Command {
+  const first = argv[0]
+  if (!first || first === "list") return { name: "rules", action: "list", help: false }
+  if (first === "--help" || first === "-h") return { name: "rules", action: "list", help: true }
+  if (first === "validate") {
+    const file = argv[1]
+    if (!file) throw new UsageError("rules validate needs a JSON rule-pack file path")
+    return { name: "rules", action: "validate", file, help: false }
+  }
+  throw new UsageError(`unknown rules subcommand: ${first} (expected list or validate)`)
 }
 
 function parseInstall(argv: readonly string[]): Command {
@@ -392,6 +585,58 @@ export async function main(argv: readonly string[] = process.argv.slice(2), io: 
         io.stdout(results.map(formatInstall).join("\n\n"))
         return 0
       }
+      case "history": {
+        if (command.help) {
+          io.stdout(HELP.trimEnd())
+          return 0
+        }
+        const filePath = command.file ?? defaultHistoryPath()
+        if (command.clear) {
+          await clearHistory(filePath)
+          io.stdout(`Cleared history at ${filePath}`)
+          return 0
+        }
+        const entries = await readHistoryEntries({
+          filePath,
+          limit: command.limit,
+          source: command.source,
+          since: command.since,
+        })
+        const stats = computeHistoryStats(entries)
+        const output = command.json
+          ? JSON.stringify({ file: filePath, stats, entries }, null, 2)
+          : command.html
+            ? formatHistoryHtml(entries, stats)
+            : formatHistoryReport(entries, stats)
+        if (command.out) {
+          const outPath = resolve(command.out)
+          await mkdir(dirname(outPath), { recursive: true })
+          await writeFile(outPath, output, "utf8")
+          io.stdout(`Wrote history report to ${outPath}`)
+        } else {
+          io.stdout(output)
+        }
+        return 0
+      }
+      case "rules": {
+        if (command.help) {
+          io.stdout(HELP.trimEnd())
+          return 0
+        }
+        if (command.action === "validate") {
+          const pack = await loadRulePackFile(command.file!)
+          const compiled = compileRulePack(pack)
+          io.stdout(
+            `Valid rule pack${pack.name ? ` "${pack.name}"` : ""}: ${pack.rules?.length ?? 0} custom rule(s), ${compiled.length} active rule(s).`,
+          )
+          return 0
+        }
+        const lines = defaultRules.map(
+          (rule) => `${rule.id.padEnd(24)} ${rule.category.padEnd(13)} w=${String(rule.weight).padEnd(3)} ${rule.title}`,
+        )
+        io.stdout(lines.join("\n"))
+        return 0
+      }
       case "review": {
         if (command.help) {
           io.stdout(HELP.trimEnd())
@@ -415,7 +660,34 @@ export async function main(argv: readonly string[] = process.argv.slice(2), io: 
         const prompt = text.trim()
         if (!prompt) throw new UsageError("the prompt is empty")
 
-        const analysis = await analyze(prompt, { weakThreshold: command.weakThreshold })
+        const configDir = command.repo ? resolve(command.repo) : process.cwd()
+        const config = await loadConfig(configDir)
+        const rulePack = command.rules
+          ? await loadRulePackFile(command.rules)
+          : config?.rules
+        const rules = rulePack ? compileRulePack(rulePack) : undefined
+        const context = await loadRepoContext(prompt, {
+          repoRoot: command.repo,
+          files: command.contextFiles,
+        })
+        const weakThreshold = command.weakThreshold ?? config?.weakThreshold
+        const maxFindings = command.maxFindings ?? config?.maxFindings
+
+        const analysis = await analyze(prompt, {
+          weakThreshold,
+          ...(rules ? { rules } : {}),
+          ...(context ? { context } : {}),
+        })
+
+        const shouldRecord = command.record || Boolean(config?.recordHistory)
+        if (shouldRecord) {
+          const historyFile = command.historyFile ?? config?.historyFile ?? defaultHistoryPath()
+          await appendHistoryEntry(
+            createHistoryEntry(analysis, { source: command.source ?? "cli" }),
+            historyFile,
+          )
+        }
+
         if (command.json) io.stdout(serializeAnalysis(analysis))
         else if (command.summary) io.stdout(formatSummary(analysis))
         else if (command.suggest) {
@@ -423,7 +695,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2), io: 
         } else {
           io.stdout(
             formatReport(analysis, {
-              maxFindings: command.maxFindings,
+              maxFindings,
               footer:
                 analysis.findings.length > 0
                   ? "Send the suggested prompt above instead of your original, or edit it first."

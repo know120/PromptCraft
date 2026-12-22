@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -b && npm run bundle --workspace packages/opencode",
+    "build": "tsc -b && npm run bundle --workspace packages/opencode && npm run bundle --workspace packages/vscode",
     "clean": "tsc -b --clean && rm -rf packages/*/dist",
     "test": "vitest run",
     "test:watch": "vitest",

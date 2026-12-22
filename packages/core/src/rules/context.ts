@@ -38,7 +38,8 @@ export const noContext: Rule = {
       features.hasFilePath ||
       features.hasCodeBlock ||
       features.hasErrorOutput ||
-      features.containsUrl
+      features.containsUrl ||
+      features.hasAttachedContext
     ) {
       return null
     }
@@ -46,6 +47,28 @@ export const noContext: Rule = {
       detail: "There is no file, code snippet, or error output to ground the request.",
       fix: "Point at the relevant files (`src/...`), paste the code, or include the full error output.",
       evidence: excerpt(features.trimmed),
+    }
+  },
+}
+
+/** A referenced file path was checked against repo context and does not exist. */
+export const missingFile: Rule = {
+  id: "missing-file",
+  category: "context",
+  title: "Referenced file not found",
+  description:
+    "A file path mentioned in the prompt does not exist in the repository context provided. The agent will waste turns looking for it or edit the wrong path.",
+  weight: 9,
+  severity: "error",
+  strength: "Referenced files exist in the repository.",
+  applies: (features) => features.missingFilePaths.length > 0,
+  detect: (features) => {
+    if (features.missingFilePaths.length === 0) return null
+    const list = features.missingFilePaths.map((p) => `\`${p}\``).join(", ")
+    return {
+      detail: `These referenced files were not found in the supplied repository context: ${list}.`,
+      fix: "Verify the exact file paths or note explicitly if the agent should create them.",
+      evidence: excerpt(features.missingFilePaths.join(", ")),
     }
   },
 }

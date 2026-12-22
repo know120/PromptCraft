@@ -30,6 +30,22 @@ export type TaskType =
 
 export type Grade = "A" | "B" | "C" | "D" | "F"
 
+/** A file or snippet supplied alongside a prompt for repo-aware checks. */
+export interface ContextFile {
+  readonly path: string
+  readonly content?: string
+  readonly exists?: boolean
+}
+
+/** Optional repository context passed by adapters into feature extraction. */
+export interface PromptContext {
+  readonly repoRoot?: string
+  readonly files?: readonly ContextFile[]
+  readonly attachments?: readonly string[]
+  /** Known paths that exist relative to the repo root. */
+  readonly existingPaths?: readonly string[]
+}
+
 /** A prompt reduced to the signals the rules reason about. */
 export interface PromptFeatures {
   /** Original prompt, unchanged. */
@@ -47,6 +63,17 @@ export interface PromptFeatures {
   /** Concrete file paths, e.g. `src/auth/login.ts` or `login.py`. */
   readonly filePaths: readonly string[]
   readonly hasFilePath: boolean
+
+  /** Attached context files supplied by an adapter. */
+  readonly attachedFilePaths: readonly string[]
+  /** Referenced file paths verified as existing in the supplied repo context. */
+  readonly existingFilePaths: readonly string[]
+  /** Referenced file paths reported missing in the supplied repo context. */
+  readonly missingFilePaths: readonly string[]
+  /** True when the adapter supplied file contents or attachments. */
+  readonly hasAttachedContext: boolean
+  /** True when an inline code identifier in the prompt appears in attached file contents. */
+  readonly contextMatchesSymbol: boolean
 
   /** Looks like pasted compiler/runtime output. */
   readonly hasErrorOutput: boolean
@@ -152,6 +179,8 @@ export interface Analysis {
 export type AnalyzeOptions = {
   /** Replace the built-in rule set. */
   rules?: readonly Rule[]
+  /** Optional repo files/attachments used to ground context checks. */
+  context?: PromptContext
   /** When set, an LLM review can be added to the result. */
   llm?: LlmProvider
   /**
