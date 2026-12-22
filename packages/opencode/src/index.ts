@@ -1,9 +1,13 @@
 import { Plugin } from "@opencode/plugin"
 import {
   analyze,
+  compileRulePack,
+  createHistoryEntry,
+  formatHistoryReport,
   formatReport,
   formatSessionReport,
   type Analysis,
+  type HistoryEntry,
   type LlmProvider,
 } from "@promptcraft/core"
 import { readOptions, type PromptCraftOptions } from "./options.js"
@@ -25,6 +29,8 @@ interface StoredReview {
 
 const storageKey = (sessionID: string) => `last-review/${sessionID}`
 const promptKey = (sessionID: string) => `prompts/${sessionID}`
+const HISTORY_KEY = "history/reviews"
+const MAX_HISTORY_ENTRIES = 500
 
 function usage(options: PromptCraftOptions): string {
   return [
@@ -120,11 +126,35 @@ export default Plugin.define({
       return next
     }
 
+    const customRules = options.rulePack ? compileRulePack(options.rulePack) : undefined
+
+    const readHistory = async (): Promise<HistoryEntry[]> => {
+      const raw = await ctx.storage.get(HISTORY_KEY)
+      return Array.isArray(raw) ? (raw as HistoryEntry[]) : []
+    }
+
+    const recordHistory = async (analysis: Analysis): Promise<void> => {
+      if (!options.recordHistory) return
+      try {
+        const current = await readHistory()
+        const next = [...current, createHistoryEntry(analysis, { source: "opencode" })].slice(
+          -MAX_HISTORY_ENTRIES,
+        )
+        await ctx.storage.set(
+          HISTORY_KEY,
+          next as unknown as Parameters<typeof ctx.storage.set>[1],
+        )
+      } catch (error) {
+        console.error("PromptCraft: could not record review history", error)
+      }
+    }
+
     const isCommandText = (text: string) =>
       isSessionSentinel(text) ||
       isPromptCraftCommand(text, [
         options.reviewCommand,
         options.applyCommand,
+        options.historyCommand,
       ])
 
     await ctx.session.hook("prompt", (event) => {
@@ -161,6 +191,7 @@ export default Plugin.define({
           llmMode: options.llm,
           llmThreshold: options.llmThreshold,
           weakThreshold: options.llmThreshold,
+          ...(customRules ? { rules: customRules } : {}),
         })
 
         const stored: StoredReview = {
@@ -172,6 +203,7 @@ export default Plugin.define({
           storageKey(sessionID),
           { ...stored } as Record<string, string | number>,
         )
+        await recordHistory(analysis)
 
         await notice(
           sessionID,
@@ -235,6 +267,7 @@ export default Plugin.define({
             llmMode: options.llm,
             llmThreshold: options.llmThreshold,
             weakThreshold: options.llmThreshold,
+            ...(customRules ? { rules: customRules } : {}),
           }),
         )
       }
@@ -323,6 +356,19 @@ export default Plugin.define({
             text: stored.improvedPrompt,
             delivery,
           })
+        },
+      })
+
+      editor.add({
+        name: options.historyCommand,
+        description: "Show cross-session PromptCraft review history and recurring issues",
+        execute: async ({ sessionID }) => {
+          const entries = await readHistory()
+          await notice(
+            sessionID,
+            formatHistoryReport(entries),
+            `PromptCraft history · ${entries.length} reviews`,
+          )
         },
       })
     })

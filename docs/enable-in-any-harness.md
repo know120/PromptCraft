@@ -8,8 +8,9 @@ There are two integration styles:
 
 | Style | Harnesses | What you get |
 | --- | --- | --- |
-| Native plugin | OpenCode | `/prompt-review`, `/prompt-review all`, `/prompt-apply`, optional model review via the selected OpenCode model. |
-| CLI wrapper | Codex, Claude Code, Gemini CLI, Cursor, Copilot, anything with a shell | A command or skill that runs `promptcraft review` and shows the report. Deterministic only. |
+| Native plugin | OpenCode | `/prompt-review`, `/prompt-review all`, `/prompt-apply`, `/prompt-history`, optional model review and custom rule packs. |
+| MCP server | Claude Code, Cursor, Codex, VS Code, JetBrains, Zed, Antigravity | Stdio MCP tools (`review_prompt`, `review_prompts`, `suggest_prompt`, `get_review_history`) with no shell wrapper. See [`packages/mcp/README.md`](../packages/mcp/README.md). |
+| CLI wrapper | Codex, Claude Code, Gemini CLI, Cursor, Copilot, anything with a shell | A command or skill that runs `promptcraft review` and shows the report. Supports `--repo`, `--context`, `--rules`, and `--record`. |
 
 ## 1. Get PromptCraft from GitHub
 

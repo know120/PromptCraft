@@ -1,4 +1,4 @@
-import type { PromptFeatures, TaskType } from "./types.js"
+import type { PromptContext, PromptFeatures, TaskType } from "./types.js"
 
 const FILE_EXTENSIONS = [
   "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "pyi", "rb", "go", "rs",
@@ -100,7 +100,95 @@ function detectTaskTypes(text: string, asksQuestion: boolean): TaskType[] {
   return [...new Set(types)]
 }
 
-export function extractFeatures(prompt: string): PromptFeatures {
+function normalizePath(path: string): string {
+  return path.trim().replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase()
+}
+
+function extractContextSignals(
+  trimmed: string,
+  filePaths: readonly string[],
+  context?: PromptContext,
+): {
+  attachedFilePaths: string[]
+  existingFilePaths: string[]
+  missingFilePaths: string[]
+  hasAttachedContext: boolean
+  contextMatchesSymbol: boolean
+} {
+  if (!context) {
+    return {
+      attachedFilePaths: [],
+      existingFilePaths: [],
+      missingFilePaths: [],
+      hasAttachedContext: false,
+      contextMatchesSymbol: false,
+    }
+  }
+
+  const attachedRaw = [
+    ...(context.files?.map((file) => file.path) ?? []),
+    ...(context.attachments ?? []),
+  ]
+  const attachedFilePaths = unique(attachedRaw.map(normalizePath))
+
+  const hasExistenceInfo =
+    Boolean(context.existingPaths) ||
+    Boolean(context.files?.some((file) => typeof file.exists === "boolean"))
+
+  const existingSet = new Set<string>(
+    (context.existingPaths ?? []).map(normalizePath),
+  )
+  const missingSet = new Set<string>()
+  for (const file of context.files ?? []) {
+    const normalized = normalizePath(file.path)
+    if (file.exists === true) existingSet.add(normalized)
+    else if (file.exists === false) missingSet.add(normalized)
+  }
+
+  const existingFilePaths: string[] = []
+  const missingFilePaths: string[] = []
+  if (hasExistenceInfo) {
+    for (const filePath of filePaths) {
+      const normalized = normalizePath(filePath)
+      if (existingSet.has(normalized)) existingFilePaths.push(filePath)
+      else if (missingSet.has(normalized) || context.existingPaths) {
+        missingFilePaths.push(filePath)
+      }
+    }
+    for (const file of context.files ?? []) {
+      const normalized = normalizePath(file.path)
+      if (file.exists === false && !missingFilePaths.includes(normalized)) {
+        missingFilePaths.push(file.path)
+      }
+    }
+  }
+
+  const combinedContent = (context.files ?? [])
+    .map((file) => file.content ?? "")
+    .filter(Boolean)
+    .join("\n")
+
+  let contextMatchesSymbol = false
+  if (combinedContent) {
+    const inlineTerms = [...trimmed.matchAll(/`([A-Za-z_$][\w$]{2,})(?:\([^)]*\))?`/g)]
+      .map((match) => match[1]!)
+      .filter(Boolean)
+    contextMatchesSymbol = inlineTerms.some((term) => combinedContent.includes(term))
+  }
+
+  return {
+    attachedFilePaths,
+    existingFilePaths: unique(existingFilePaths),
+    missingFilePaths: unique(missingFilePaths),
+    hasAttachedContext: attachedFilePaths.length > 0,
+    contextMatchesSymbol,
+  }
+}
+
+export function extractFeatures(
+  prompt: string,
+  context?: PromptContext,
+): PromptFeatures {
   const trimmed = prompt.trim()
   const words = trimmed.split(/\s+/).filter(Boolean)
   const sentences = splitSentences(trimmed)
@@ -110,6 +198,7 @@ export function extractFeatures(prompt: string): PromptFeatures {
     ...findMatches(trimmed, PATH_RE),
     ...findMatches(trimmed, BARE_FILE_RE),
   ])
+  const contextSignals = extractContextSignals(trimmed, filePaths, context)
 
   const hasCodeBlock = /```[\s\S]*?```/.test(trimmed)
   const hasInlineCode = /`[^`\n]+`/.test(trimmed)
@@ -227,6 +316,7 @@ export function extractFeatures(prompt: string): PromptFeatures {
     containsUrl,
     filePaths,
     hasFilePath: filePaths.length > 0,
+    ...contextSignals,
     hasErrorOutput,
     hasSteps,
     hasAcceptanceCriteria,
@@ -249,6 +339,6 @@ export function extractFeatures(prompt: string): PromptFeatures {
     taskTypes: detectTaskTypes(trimmed, asksQuestion),
     uppercaseWordRatio,
     hasRepeatedPunctuation: /[!?]{2,}/.test(trimmed),
-    isSubstantive: words.length >= 3 || hasCodeBlock,
+    isSubstantive: words.length >= 3 || hasCodeBlock || contextSignals.hasAttachedContext,
   }
 }

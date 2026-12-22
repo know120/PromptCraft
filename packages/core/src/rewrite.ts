@@ -67,9 +67,19 @@ export function buildImprovedPrompt(
   sections.push(`## Task\n${ask || "Describe the change you want."}`)
 
   const context: string[] = []
-  if (!features.hasFilePath && isCodeChange) {
+  if (!features.hasFilePath && !features.hasAttachedContext && isCodeChange) {
     context.push(
       "- Relevant files: locate the files this change touches and list them before editing.",
+    )
+  }
+  if (features.attachedFilePaths.length > 0 && !features.hasFilePath) {
+    context.push(
+      `- Attached files: ${features.attachedFilePaths.map((p) => `\`${p}\``).join(", ")}.`,
+    )
+  }
+  if (features.missingFilePaths.length > 0) {
+    context.push(
+      `- Verify missing paths: ${features.missingFilePaths.map((p) => `\`${p}\``).join(", ")} were not found; locate the real path or confirm whether to create them.`,
     )
   }
   if (!features.hasCurrentVsExpected && (isBug || features.taskTypes.includes("refactor"))) {

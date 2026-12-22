@@ -69,7 +69,7 @@ export function analyzePrompt(
   prompt: string,
   options: AnalyzeOptions = {},
 ): Analysis {
-  const features = extractFeatures(prompt)
+  const features = extractFeatures(prompt, options.context)
   if (!features.trimmed) return emptyAnalysis(prompt)
 
   const rules = options.rules ?? defaultRules

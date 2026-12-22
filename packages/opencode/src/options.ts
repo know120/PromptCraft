@@ -1,3 +1,5 @@
+import { validateRulePack, type RulePack } from "@promptcraft/core"
+
 export type LlmMode = "auto" | "always" | "never"
 
 export interface PromptCraftOptions {
@@ -9,10 +11,16 @@ export interface PromptCraftOptions {
   reviewCommand: string
   /** Command that sends the stored suggested prompt. Defaults to `prompt-apply`. */
   applyCommand: string
+  /** Command that displays cross-session review history. Defaults to `prompt-history`. */
+  historyCommand: string
   /** Score below which `auto` triggers a model review. Defaults to 85. */
   llmThreshold: number
   /** Maximum findings printed in the report. Defaults to 8. */
   maxFindings: number
+  /** Record completed reviews in cross-session plugin storage. Defaults to true. */
+  recordHistory: boolean
+  /** Optional custom JSON rule pack validated from plugin options. */
+  rulePack?: RulePack
   /**
    * Deliver reports immediately. OpenCode can only show a synthetic message by
    * admitting it into the session, which starts an assistant turn, so this
@@ -54,6 +62,16 @@ function readNumber(value: unknown, fallback: number, min: number, max: number):
   return Math.min(max, Math.max(min, Math.round(value)))
 }
 
+function readRulePack(value: unknown): RulePack | undefined {
+  if (value === undefined || value === null) return undefined
+  try {
+    return validateRulePack(value)
+  } catch (error) {
+    console.warn("PromptCraft: ignoring invalid rule pack in plugin options", error)
+    return undefined
+  }
+}
+
 /** Plugin options are untrusted JSON from `opencode.json(c)`. */
 export function readOptions(
   raw: Readonly<Record<string, unknown>> = {},
@@ -63,8 +81,11 @@ export function readOptions(
     model: readModel(raw.model),
     reviewCommand: readCommand(raw.reviewCommand, "prompt-review"),
     applyCommand: readCommand(raw.applyCommand, "prompt-apply"),
+    historyCommand: readCommand(raw.historyCommand, "prompt-history"),
     llmThreshold: readNumber(raw.llmThreshold, 85, 0, 100),
     maxFindings: readNumber(raw.maxFindings, 8, 1, 20),
+    recordHistory: readBoolean(raw.recordHistory, true),
+    rulePack: readRulePack(raw.rules),
     immediate: readBoolean(raw.immediate, false),
   }
 }

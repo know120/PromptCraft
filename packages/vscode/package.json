@@ -1,0 +1,103 @@
+{
+  "name": "promptcraft-vscode",
+  "displayName": "PromptCraft",
+  "version": "0.1.0",
+  "description": "Review coding-agent prompts inside VS Code, apply stronger rewrites, and view review history.",
+  "publisher": "know120",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "engines": {
+    "vscode": "^1.90.0",
+    "node": ">=20"
+  },
+  "categories": [
+    "Other",
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onCommand:promptcraft.reviewSelection",
+    "onCommand:promptcraft.reviewInput",
+    "onCommand:promptcraft.applySuggested",
+    "onCommand:promptcraft.showHistory"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "promptcraft.reviewSelection",
+        "title": "PromptCraft: Review Selection"
+      },
+      {
+        "command": "promptcraft.reviewInput",
+        "title": "PromptCraft: Review Prompt..."
+      },
+      {
+        "command": "promptcraft.applySuggested",
+        "title": "PromptCraft: Apply Suggested Prompt"
+      },
+      {
+        "command": "promptcraft.showHistory",
+        "title": "PromptCraft: Show Review History"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "when": "editorHasSelection",
+          "command": "promptcraft.reviewSelection",
+          "group": "9_cutcopypaste@99"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "promptcraft.reviewSelection",
+        "key": "ctrl+alt+r",
+        "mac": "cmd+alt+r",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "PromptCraft",
+      "properties": {
+        "promptcraft.weakThreshold": {
+          "type": "number",
+          "default": 85,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Score below which a prompt is marked weak."
+        },
+        "promptcraft.maxFindings": {
+          "type": "number",
+          "default": 8,
+          "minimum": 0,
+          "description": "Maximum number of findings displayed per review."
+        },
+        "promptcraft.rulesFile": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to a custom JSON rule-pack file."
+        },
+        "promptcraft.recordHistory": {
+          "type": "boolean",
+          "default": false,
+          "description": "Record VS Code prompt reviews into cross-session history."
+        },
+        "promptcraft.historyFile": {
+          "type": "string",
+          "default": "",
+          "description": "Optional custom path for the PromptCraft JSONL history file."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -b && npm run bundle",
+    "bundle": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/extension.cjs --external:vscode --log-level=warning",
+    "clean": "tsc -b --clean && rm -rf dist"
+  },
+  "dependencies": {
+    "@promptcraft/cli": "*",
+    "@promptcraft/core": "*"
+  }
+}

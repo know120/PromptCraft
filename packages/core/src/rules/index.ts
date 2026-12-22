@@ -1,6 +1,7 @@
 import type { Rule } from "../types.js"
 import { ambiguousReference, noTaskVerb, questionWithoutIntent, vagueTask } from "./clarity.js"
 import {
+  missingFile,
   noContext,
   noCurrentVsExpected,
   noEnvironment,
@@ -21,6 +22,7 @@ export const defaultRules: readonly Rule[] = [
   noErrorDetails,
   tooShort,
   noContext,
+  missingFile,
   noReproduction,
   noCurrentVsExpected,
   noEnvironment,
@@ -49,6 +51,7 @@ export {
   compoundRequest,
   filler,
   hedging,
+  missingFile,
   multiTask,
   noAcceptance,
   noConstraints,
